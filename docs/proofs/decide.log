@@ -1,0 +1,25 @@
+move 1 (Black A2): WINNING for Black  [certificate 40 nodes, depth 11; search tree 125 nodes, 0 ms] -> docs/proofs/tiny2x2_m1.lean
+move 2 (White B1): not winning for White  [certificate 29 nodes, depth 10; search tree 145 nodes, 1 ms] -> docs/proofs/tiny2x2_m2.lean
+move 3 (Black A1): WINNING for Black  [certificate 28 nodes, depth 9; search tree 59 nodes, 1 ms] -> docs/proofs/tiny2x2_m3.lean
+move 4 (White pass): not winning for White  [certificate 2 nodes, depth 2; search tree 3 nodes, 0 ms] -> docs/proofs/tiny2x2_m4.lean
+move 5 (Black pass): WINNING for Black  [certificate 1 nodes, depth 1; search tree 1 nodes, 0 ms] -> docs/proofs/tiny2x2_m5.lean
+move 1 (Black A2): not winning for Black  [certificate 34 nodes, depth 10; search tree 101 nodes, 0 ms] -> docs/proofs/open2x2_komi1_m1.lean
+move 1 (Black B2): WINNING for Black  [certificate 2625 nodes, depth 17; search tree 81432 nodes, 214 ms] -> docs/proofs/game3x3_m1.lean
+move 2 (White A1): not winning for White  [certificate 290 nodes, depth 13; search tree 11840 nodes, 24 ms] -> docs/proofs/game3x3_m2.lean
+move 3 (Black B1): WINNING for Black  [certificate 315 nodes, depth 12; search tree 3470 nodes, 7 ms] -> docs/proofs/game3x3_m3.lean
+move 4 (White A2): not winning for White  [certificate 63 nodes, depth 11; search tree 1261 nodes, 2 ms] -> docs/proofs/game3x3_m4.lean
+move 5 (Black A3): WINNING for Black  [certificate 217 nodes, depth 13; search tree 3507 nodes, 6 ms] -> docs/proofs/game3x3_m5.lean
+move 6 (White pass): not winning for White  [certificate 2 nodes, depth 2; search tree 8 nodes, 0 ms] -> docs/proofs/game3x3_m6.lean
+move 7 (Black pass): WINNING for Black  [certificate 1 nodes, depth 1; search tree 1 nodes, 0 ms] -> docs/proofs/game3x3_m7.lean
+move 1 (White D1): not winning for White  [certificate 1833 nodes, depth 18; search tree 384448 nodes, 714 ms] -> docs/proofs/setup4x4_m1.lean
+move 2 (Black A2): WINNING for Black  [certificate 5523 nodes, depth 26; search tree 624131 nodes, 1072 ms] -> docs/proofs/setup4x4_m2.lean
+move 3 (White pass): not winning for White  [certificate 842 nodes, depth 18; search tree 102740 nodes, 166 ms] -> docs/proofs/setup4x4_m3.lean
+move 4 (Black pass): not winning for Black  [certificate 1 nodes, depth 1; search tree 1 nodes, 0 ms] -> docs/proofs/setup4x4_m4.lean
+move 13 (Black pass): WINNING for Black  [certificate 1 nodes, depth 1; search tree 1 nodes, 0 ms] -> docs/proofs/game4x4_m13.lean
+move 12 (White pass): not winning for White  [certificate 2 nodes, depth 2; search tree 12 nodes, 0 ms] -> docs/proofs/game4x4_m12.lean
+move 11 (Black A3): WINNING for Black  [certificate 4823 nodes, depth 18; search tree 478391 nodes, 896 ms] -> docs/proofs/game4x4_m11.lean
+move 10 (White A1): not winning for White  [certificate 1883 nodes, depth 19; search tree 605844 nodes, 968 ms] -> docs/proofs/game4x4_m10.lean
+move 9 (Black D1): WINNING for Black  [certificate 78955 nodes, depth 30; search tree 21085187 nodes, 52410 ms] -> docs/proofs/game4x4_m9.lean
+move 8 (White B1): not winning for White  [certificate 4905 nodes, depth 21; search tree 1932129 nodes, 4324 ms] -> docs/proofs/game4x4_m8.lean
+move 7 (Black A2): WINNING for Black  [certificate 44441 nodes, depth 24; search tree 9061323 nodes, 27321 ms] -> docs/proofs/game4x4_m7.lean
+move 6 (White C1): not winning for White  [certificate 80347 nodes, depth 30; search tree 14853028 nodes (with reuse), 263897 ms] -> docs/proofs/game4x4_m6.lean

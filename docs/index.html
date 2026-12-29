@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lean-go: Go moves with machine-checked proofs</title>
+<meta name="description" content="Small Go positions, each verdict with a proof checked by Lean's kernel against a 200-line specification of the rules.">
+<style>
+:root {
+  --bg: #f6f4ef; --panel: #ffffff; --text: #1d1d1f; --muted: #6b6b70; --line: #d9d6cf;
+  --board: #dcb35c; --grid: #3b2f1a; --win: #1d7a3a; --lose: #b3261e; --warn: #8a5a00;
+  --accent: #2f5fb3; --sel: #e8eefb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #18181a; --panel: #232326; --text: #ececee; --muted: #a0a0a8; --line: #3a3a3f;
+    --board: #b8924a; --grid: #2a2112; --win: #5cc77f; --lose: #ff7a70; --warn: #e0b050;
+    --accent: #8fb0ff; --sel: #2c3550;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--accent); }
+header { padding: 14px 16px 4px; max-width: 1100px; margin: 0 auto; }
+header h1 { font-size: 20px; margin: 0 0 6px; }
+#intro { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+#intro p { margin: 6px 0; max-width: 80ch; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 10px 0 0; }
+button, select { font: inherit; color: var(--text); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+main { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; align-items: flex-start;
+  max-width: 1100px; margin: 0 auto; }
+#boardBox { flex: 0 1 480px; min-width: 260px; }
+svg { width: 100%; height: auto; display: block; border-radius: 6px; cursor: pointer; }
+#side { flex: 1 1 380px; min-width: 280px; display: flex; flex-direction: column; gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+  margin: 0 0 8px; }
+#status { color: var(--muted); }
+.verdict { font-size: 18px; font-weight: 600; }
+.win { color: var(--win); } .lose { color: var(--lose); } .warn { color: var(--warn); }
+.muted { color: var(--muted); }
+code, pre { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+pre { white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; }
+pre.proof { max-height: 420px; overflow: auto; background: var(--bg); padding: 8px;
+  border-radius: 6px; border: 1px solid var(--line); }
+#moves { max-height: 300px; overflow-y: auto; }
+#moves table { border-collapse: collapse; width: 100%; }
+#moves td { padding: 3px 6px; border-bottom: 1px solid var(--line); cursor: pointer; }
+#moves tr.cur td { background: var(--sel); }
+#moves td.n { color: var(--muted); width: 2.5em; text-align: right; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+footer { max-width: 1100px; margin: 0 auto; padding: 0 16px 24px; color: var(--muted); font-size: 13px; }
+footer p { max-width: 90ch; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Is this Go move winning? A proof, checked by Lean</h1>
+</header>
+<section id="intro">
+  <p>This is a proof of concept: it only handles easy positions on very small boards.</p>
+  <p>Each verdict on this page comes with a <b>proof in Lean&nbsp;4</b>, a programming
+  language and proof assistant. The program that searched for the verdict is <b>not
+  trusted</b>: Lean's kernel, a small checker, checks every proof against a
+  <a id="specLink" href="#">specification of the rules of Go</a> of about 200 lines. A bug in
+  the search can only make a proof fail to check; it cannot produce a wrong verdict that
+  passes. So to trust a verdict you read the rules, not the program.</p>
+  <p class="muted">Rules: Tromp-Taylor (area scoring, positional superko, suicide allowed).
+  “Winning” means: with perfect play from here, the player who made the move can force a
+  strict win, whatever the opponent does.</p>
+  <div class="bar">
+    <label>Game <select id="gameSel"></select></label>
+    <span class="muted">Step with ◀ ▶ or the arrow keys, or click a move in the list.</span>
+  </div>
+</section>
+<main>
+  <div id="boardBox">
+    <svg id="board" role="img" aria-label="Go board"></svg>
+    <div class="row">
+      <button id="first" title="start (Home)">⏮</button>
+      <button id="prev" title="back (←)">◀</button>
+      <button id="next" title="forward (→)">▶</button>
+      <button id="last" title="end (End)">⏭</button>
+      <button id="pass" title="play a pass">Pass</button>
+      <span id="status"></span>
+    </div>
+  </div>
+  <div id="side">
+    <div class="card"><h2>Verdict</h2><div id="commentBody"></div></div>
+    <div class="card"><h2>Game</h2><div id="info" class="muted"></div>
+      <div id="moves"></div></div>
+  </div>
+</main>
+<footer>
+  <p>You can also play your own moves by clicking the board. The verdicts here were computed in
+  advance, so a new line of play has none; to get a verdict and a proof for any move, run the
+  viewer on your own machine (see the <a id="readmeLink" href="#">details</a>). In the 4×4 game,
+  moves 1–5 are out of reach: the search needs more memory than the 15 GB machine used here.</p>
+  <p>Source code, specification and all proofs: <a id="repoLink" href="#">lean-go on GitHub</a>.</p>
+</footer>
+<script src="data.js"></script>
+<script>
+"use strict";
+const REPO = "https://github.com/Gezienus/lean-go";  // the public repository
+document.getElementById("specLink").href = REPO + "/blob/main/LeanGo/Spec.lean";
+document.getElementById("readmeLink").href = REPO + "/blob/main/DETAILS.md";
+document.getElementById("repoLink").href = REPO;
+
+// ---------- rules: Tromp-Taylor, as in LeanGo/Spec.lean ----------
+// A board is an array of n*n cells: 0 empty, 1 black, 2 white. Point i = row*n + col,
+// row 0 at the top (SGF order). Suicide is legal; positional superko; two passes end.
+const EMPTY = 0, BLACK = 1, WHITE = 2;
+const opp = c => 3 - c;
+const COLS = "ABCDEFGHJKLMNOPQRSTUVWXYZ";
+
+function nhbrs(n, i) {
+  const r = Math.floor(i / n), c = i % n, out = [];
+  if (c > 0) out.push(i - 1); if (c < n - 1) out.push(i + 1);
+  if (r > 0) out.push(i - n); if (r < n - 1) out.push(i + n);
+  return out;
+}
+// the group containing i, and whether it has a liberty
+function group(n, b, i) {
+  const col = b[i], seen = new Set([i]), stack = [i];
+  let lib = false;
+  while (stack.length) {
+    const j = stack.pop();
+    for (const k of nhbrs(n, j)) {
+      if (b[k] === EMPTY) lib = true;
+      else if (b[k] === col && !seen.has(k)) { seen.add(k); stack.push(k); }
+    }
+  }
+  return { stones: seen, lib };
+}
+function clearColour(n, b, c) {  // remove every group of colour c without liberties
+  const done = new Set();
+  for (let i = 0; i < n * n; i++) {
+    if (b[i] !== c || done.has(i)) continue;
+    const g = group(n, b, i);
+    g.stones.forEach(k => done.add(k));
+    if (!g.lib) g.stones.forEach(k => { b[k] = EMPTY; });
+  }
+}
+function placeStone(n, b, c, i) {
+  const nb = b.slice();
+  nb[i] = c;
+  clearColour(n, nb, opp(c));
+  clearColour(n, nb, c);
+  return nb;
+}
+// area score of colour c: its stones + empty points that reach only c
+function score(n, b, c) {
+  let s = 0;
+  const seen = new Set();
+  for (let i = 0; i < n * n; i++) {
+    if (b[i] === c) s++;
+    if (b[i] !== EMPTY || seen.has(i)) continue;
+    const region = [i], stack = [i], touches = new Set();
+    seen.add(i);
+    while (stack.length) {
+      const j = stack.pop();
+      for (const k of nhbrs(n, j)) {
+        if (b[k] === EMPTY) { if (!seen.has(k)) { seen.add(k); region.push(k); stack.push(k); } }
+        else touches.add(b[k]);
+      }
+    }
+    if (touches.size === 1 && touches.has(c)) s += region.length;
+  }
+  return s;
+}
+const key = b => b.join("");
+const pointName = (n, i) => i < 0 ? "pass" : COLS[i % n] + (n - Math.floor(i / n));
+const colourName = c => c === BLACK ? "Black" : "White";
+
+// ---------- the game: setup + a line of turns ----------
+// recLen: how many turns of the line are still those of the record (only these have verdicts)
+let game, data, states, cur = 0, recLen = 0;
+
+// states[k] = position after k turns
+function rebuild() {
+  const s0 = { board: game.setup, toMove: game.first, passes: 0, history: new Set([key(game.setup)]) };
+  states = [s0];
+  for (let k = 0; k < game.moves.length; k++) states.push(play(states[k], game.moves[k].p));
+}
+function illegal(s, p) {
+  if (s.passes >= 2) return "the game is over (two passes)";
+  if (p < 0) return null;
+  if (s.board[p] !== EMPTY) return "the point is occupied";
+  if (s.history.has(key(placeStone(game.n, s.board, s.toMove, p))))
+    return "it repeats an earlier board (positional superko)";
+  return null;
+}
+function play(s, p) {
+  if (p < 0) return { board: s.board, toMove: opp(s.toMove), passes: s.passes + 1, history: s.history };
+  const b = placeStone(game.n, s.board, s.toMove, p);
+  const h = new Set(s.history); h.add(key(b));
+  return { board: b, toMove: opp(s.toMove), passes: 0, history: h };
+}
+
+// ---------- SGF: main line, like LeanGo/Sgf.lean ----------
+function parseSgf(text) {
+  let i = 0;
+  const ws = () => { while (i < text.length && /\s/.test(text[i])) i++; };
+  const fail = msg => { throw new Error(msg); };
+  function node() {
+    const props = [];
+    for (;;) {
+      ws();
+      if (!/[A-Za-z]/.test(text[i] || "")) return props;
+      let id = "";
+      while (i < text.length && /[A-Za-z]/.test(text[i])) id += text[i++];
+      const vals = [];
+      for (;;) {
+        ws();
+        if (text[i] !== "[") break;
+        i++;
+        let v = "";
+        while (i < text.length && text[i] !== "]") { if (text[i] === "\\") i++; v += text[i++]; }
+        if (i >= text.length) fail("unterminated property value");
+        i++;
+        vals.push(v);
+      }
+      props.push([id.replace(/[a-z]/g, ""), vals]);
+    }
+  }
+  function tree() {
+    ws();
+    if (text[i] !== "(") fail("expected '('");
+    i++;
+    let props = [], first = null;
+    for (;;) { ws(); if (text[i] === ";") { i++; props = props.concat(node()); } else break; }
+    for (;;) { ws(); if (text[i] !== "(") break; const sub = tree(); if (first === null) first = sub; }
+    ws();
+    if (text[i] !== ")") fail("expected ')'");
+    i++;
+    return props.concat(first || []);
+  }
+  const props = tree();
+  const get = id => (props.find(p => p[0] === id) || [null, null])[1];
+  const n = get("SZ") ? Number(get("SZ")[0]) : 19;
+  const g = { n, komi: get("KM") ? get("KM")[0].trim() || "0" : "0",
+              setup: new Array(n * n).fill(EMPTY), first: BLACK, moves: [] };
+  const pt = v => v === "" ? -1 : (v.charCodeAt(1) - 97) * n + (v.charCodeAt(0) - 97);
+  let pl = null;
+  for (const [id, vals] of props) {
+    if (id === "AB" || id === "AW") for (const v of vals) g.setup[pt(v)] = id === "AB" ? BLACK : WHITE;
+    else if (id === "B" || id === "W") g.moves.push({ c: id === "B" ? BLACK : WHITE, p: pt(vals[0] || "") });
+    else if (id === "PL") pl = vals[0] === "W" ? WHITE : BLACK;
+  }
+  g.first = pl || (g.moves.length ? g.moves[0].c : BLACK);
+  return g;
+}
+
+// ---------- verdicts ----------
+const result = k => (k >= 1 && k <= recLen) ? data.moves[k] : undefined;
+const kB = b => b < 1e6 ? `${Math.round(b / 1000)} kB` : `${(b / 1e6).toFixed(1)} MB`;
+
+function shortVerdict(k) {
+  const r = result(k);
+  if (!r) return k <= recLen ? `<span class="muted">not decided</span>` : "";
+  return r.winning ? `<span class="win">winning</span>` : `<span class="lose">not winning</span>`;
+}
+
+// ---------- rendering ----------
+const svg = document.getElementById("board");
+const CELL = 40, PAD = 46;
+function pointAt(e) {
+  const pt = svg.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  const q = pt.matrixTransform(svg.getScreenCTM().inverse());
+  const c = Math.round((q.x - PAD) / CELL), r = Math.round((q.y - PAD) / CELL);
+  return c >= 0 && c < game.n && r >= 0 && r < game.n ? r * game.n + c : -1;
+}
+let hover = -1, scrolledTo = -1, showProof = false;
+
+function drawBoard() {
+  const n = game.n, s = states[cur], size = PAD * 2 + CELL * (n - 1);
+  const X = c => PAD + c * CELL;
+  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  let h = `<rect width="${size}" height="${size}" fill="var(--board)"/>`;
+  for (let i = 0; i < n; i++) {
+    h += `<line x1="${X(0)}" y1="${X(i)}" x2="${X(n - 1)}" y2="${X(i)}" stroke="var(--grid)" stroke-width="1"/>`;
+    h += `<line x1="${X(i)}" y1="${X(0)}" x2="${X(i)}" y2="${X(n - 1)}" stroke="var(--grid)" stroke-width="1"/>`;
+    h += `<text x="${X(i)}" y="${PAD / 2 - 2}" text-anchor="middle" font-size="12" fill="var(--grid)">${COLS[i]}</text>`;
+    h += `<text x="${PAD / 2 - 6}" y="${X(i) + 4}" text-anchor="middle" font-size="12" fill="var(--grid)">${n - i}</text>`;
+  }
+  const last = cur > 0 ? game.moves[cur - 1].p : -1;
+  for (let i = 0; i < n * n; i++) {
+    const cx = X(i % n), cy = X(Math.floor(i / n)), c = s.board[i];
+    if (c !== EMPTY) {
+      h += `<circle cx="${cx}" cy="${cy}" r="${CELL * 0.46}" fill="${c === BLACK ? "#111" : "#f8f8f8"}" stroke="#111" stroke-width="1"/>`;
+      if (i === last)
+        h += `<circle cx="${cx}" cy="${cy}" r="${CELL * 0.16}" fill="none" stroke="${c === BLACK ? "#fff" : "#111"}" stroke-width="2"/>`;
+    } else if (i === hover && !illegal(s, i)) {
+      h += `<circle cx="${cx}" cy="${cy}" r="${CELL * 0.46}" fill="${s.toMove === BLACK ? "#111" : "#f8f8f8"}" opacity=".45"/>`;
+    }
+  }
+  svg.innerHTML = h;
+}
+
+function render() { drawBoard(); renderPanels(); }
+function renderPanels() {
+  const s = states[cur], n = game.n;
+  const sb = score(n, s.board, BLACK), sw = score(n, s.board, WHITE);
+  const margin = sb - sw - Number(game.komi);
+  const lead = margin > 0 ? `Black +${margin}` : margin < 0 ? `White +${-margin}` : "draw";
+  document.getElementById("status").textContent = s.passes >= 2
+    ? `Game over. Area B ${sb}, W ${sw}, komi ${game.komi}: ${lead}`
+    : `${colourName(s.toMove)} to move`;
+  document.getElementById("info").textContent =
+    `${n}×${n}, komi ${game.komi}, ${colourName(game.first)} first, ${game.moves.length} turns`;
+  for (const [id, dis] of [["first", cur === 0], ["prev", cur === 0],
+      ["next", cur === game.moves.length], ["last", cur === game.moves.length], ["pass", s.passes >= 2]])
+    document.getElementById(id).disabled = dis;
+
+  let t = "<table>";
+  t += `<tr class="${cur === 0 ? "cur" : ""}" data-k="0"><td class="n"></td><td colspan="2" class="muted">start</td></tr>`;
+  game.moves.forEach((m, j) => {
+    const k = j + 1;
+    t += `<tr class="${cur === k ? "cur" : ""}" data-k="${k}"><td class="n">${k}</td>` +
+         `<td>${colourName(m.c)} ${pointName(n, m.p)}</td><td>${shortVerdict(k)}</td></tr>`;
+  });
+  const mv = document.getElementById("moves");
+  mv.innerHTML = t + "</table>";
+  const row = mv.querySelector("tr.cur");
+  if (row && scrolledTo !== cur) { row.scrollIntoView({ block: "nearest" }); scrolledTo = cur; }
+
+  const body = document.getElementById("commentBody");
+  if (cur === 0) {
+    body.innerHTML = `<span class="muted">Start position. Step forward to see the verdict on each move.</span>`;
+    return;
+  }
+  const m = game.moves[cur - 1], who = colourName(m.c), other = colourName(opp(m.c));
+  const r = result(cur);
+  let c = `<div class="muted">Move ${cur}: ${who} ${pointName(n, m.p)}</div>`;
+  if (cur > recLen) {
+    c += `<div class="verdict muted">No verdict: your own line of play</div>
+          <div class="muted">Verdicts were computed in advance for the recorded game only.
+          Run the viewer locally to get one, with a proof, for any move.</div>`;
+  } else if (!r) {
+    c += `<div class="verdict warn">Not decided</div>
+          <div class="muted">Too early in the game: the search needs more memory than the machine had.</div>`;
+  } else {
+    c += r.winning
+      ? `<div class="verdict win">${who} ${pointName(n, m.p)} is winning</div>
+         <div>${who} can force a strict win from here, whatever ${other} does.</div>`
+      : `<div class="verdict lose">${who} ${pointName(n, m.p)} is not winning</div>
+         <div>${other} can stop ${who} from winning (a draw counts as not winning).</div>`;
+    const ch = r.check;
+    if (ch) c += `<div class="row ${ch.ok ? "win" : "lose"}">${ch.ok ? "✔ Proof checked by Lean's kernel" : "✘ Proof did not check"}
+                  <span class="muted">(${ch.seconds} s, ${ch.mb >= 1000 ? (ch.mb / 1000).toFixed(1) + " GB" : ch.mb + " MB"}; axioms ${escapeHtml(ch.axioms)})</span></div>`;
+    const num = x => x.toLocaleString("en-US");
+    c += `<div class="muted">The proof contains ${r.winning ? who : other}'s strategy as a tree of ${num(r.certNodes)} positions
+          (up to ${r.depth} turns deep), found by searching ${num(r.searchNodes)} positions in
+          ${r.ms < 1000 ? "under a second" : (r.ms / 1000).toFixed(r.ms < 10000 ? 1 : 0) + " s"}.</div>`;
+    c += `<div class="row"><button id="proofBtn">${showProof ? "Hide the proof" : "Show the proof"}</button>
+          <a href="${r.proof}" download>Download the proof file (${kB(r.bytes)})</a></div>`;
+    if (showProof)
+      c += `<pre class="proof">${escapeHtml(r.excerpt)}</pre>
+            <div class="muted">Long lines hold the certificate (the winning strategy as a tree) and are cut short here.</div>`;
+  }
+  body.innerHTML = c;
+  const pb = document.getElementById("proofBtn");
+  if (pb) pb.onclick = () => { showProof = !showProof; renderPanels(); };
+}
+const escapeHtml = s => String(s).replace(/[&<>]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch]));
+
+// ---------- input ----------
+function userMove(p) {
+  const s = states[cur], err = illegal(s, p);
+  if (err) { flash(`Illegal: ${err}.`); return; }
+  const next = game.moves[cur];
+  if (next && next.p === p) {
+    cur++;  // the record's next turn: keep the rest of the record
+  } else {
+    game.moves.length = cur;  // a new line: the turns after this position are dropped
+    game.moves.push({ c: s.toMove, p });
+    states.length = cur + 1;
+    states.push(play(s, p));
+    recLen = Math.min(recLen, cur);
+    cur++;
+  }
+  render();
+}
+function flash(msg) {
+  const el = document.getElementById("status");
+  el.textContent = msg;
+  el.className = "lose";
+  setTimeout(() => { el.className = ""; renderPanels(); }, 1800);
+}
+function go(k) { cur = Math.max(0, Math.min(game.moves.length, k)); render(); }
+
+svg.addEventListener("click", e => { const p = pointAt(e); if (p >= 0) userMove(p); });
+svg.addEventListener("mousemove", e => { const p = pointAt(e); if (p !== hover) { hover = p; drawBoard(); } });
+svg.addEventListener("mouseleave", () => { hover = -1; drawBoard(); });
+document.getElementById("moves").addEventListener("click", e => {
+  const tr = e.target.closest("tr"); if (tr) go(+tr.dataset.k);
+});
+document.getElementById("first").onclick = () => go(0);
+document.getElementById("prev").onclick = () => go(cur - 1);
+document.getElementById("next").onclick = () => go(cur + 1);
+document.getElementById("last").onclick = () => go(game.moves.length);
+document.getElementById("pass").onclick = () => userMove(-1);
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT") return;
+  if (e.key === "ArrowLeft") go(cur - 1);
+  else if (e.key === "ArrowRight") go(cur + 1);
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(game.moves.length);
+});
+
+function load(d) {
+  data = d; game = parseSgf(d.sgf); rebuild();
+  recLen = game.moves.length; cur = d.show; scrolledTo = -1;
+  render();
+}
+const sel = document.getElementById("gameSel");
+GAMES.forEach((d, i) => { const o = document.createElement("option"); o.value = i; o.textContent = d.title; sel.appendChild(o); });
+sel.onchange = () => load(GAMES[+sel.value]);
+load(GAMES[0]);
+</script>
+</body>
+</html>

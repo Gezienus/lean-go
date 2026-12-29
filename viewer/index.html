@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Go Viewer</title>
+<style>
+:root {
+  --bg: #f6f4ef; --panel: #ffffff; --text: #1d1d1f; --muted: #6b6b70; --line: #d9d6cf;
+  --board: #dcb35c; --grid: #3b2f1a; --win: #1d7a3a; --lose: #b3261e; --warn: #8a5a00;
+  --accent: #2f5fb3; --sel: #e8eefb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #18181a; --panel: #232326; --text: #ececee; --muted: #a0a0a8; --line: #3a3a3f;
+    --board: #b8924a; --grid: #2a2112; --win: #5cc77f; --lose: #ff7a70; --warn: #e0b050;
+    --accent: #8fb0ff; --sel: #2c3550;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 10px 16px; border-bottom: 1px solid var(--line); display: flex;
+  flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+header h1 { font-size: 16px; margin: 0 8px 0 0; }
+.group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+button, select, input { font: inherit; color: var(--text); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+input[type=text] { width: 4.5em; }
+main { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; align-items: flex-start; }
+#boardBox { flex: 0 1 560px; min-width: 260px; }
+svg { width: 100%; height: auto; display: block; border-radius: 6px; cursor: pointer; }
+#side { flex: 1 1 340px; min-width: 280px; display: flex; flex-direction: column; gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+  margin: 0 0 8px; }
+#status { color: var(--muted); }
+#comment .verdict { font-size: 17px; font-weight: 600; }
+.win { color: var(--win); } .lose { color: var(--lose); } .warn { color: var(--warn); }
+.muted { color: var(--muted); }
+code, pre { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+pre { white-space: pre-wrap; word-break: break-all; margin: 6px 0 0; }
+#moves { max-height: 340px; overflow-y: auto; }
+#moves table { border-collapse: collapse; width: 100%; }
+#moves td { padding: 3px 6px; border-bottom: 1px solid var(--line); cursor: pointer; }
+#moves tr.cur td { background: var(--sel); }
+#moves td.n { color: var(--muted); width: 2.5em; text-align: right; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+label.toggle { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Go viewer + gocert</h1>
+  <div class="group">
+    <select id="size" title="board size">
+      <option value="2">2×2</option><option value="3">3×3</option>
+      <option value="4" selected>4×4</option><option value="5">5×5</option>
+      <option value="6">6×6</option><option value="7">7×7</option>
+      <option value="8">8×8</option><option value="9">9×9</option>
+      <option value="13">13×13</option><option value="19">19×19</option>
+    </select>
+    <label>komi <input id="komi" type="text" value="0"></label>
+    <button id="newBtn">New game</button>
+  </div>
+  <div class="group">
+    <button id="openBtn">Open SGF…</button>
+    <input id="file" type="file" accept=".sgf" hidden>
+    <button id="saveBtn">Save SGF</button>
+  </div>
+  <div class="group">
+    <label class="toggle" title="send every move you play to gocert">
+      <input id="commentary" type="checkbox" checked> gocert commentary</label>
+  </div>
+</header>
+<main>
+  <div id="boardBox">
+    <svg id="board" role="img" aria-label="Go board"></svg>
+    <div class="row">
+      <button id="first" title="start (Home)">⏮</button>
+      <button id="prev" title="back (←)">◀</button>
+      <button id="next" title="forward (→)">▶</button>
+      <button id="last" title="end (End)">⏭</button>
+      <button id="pass">Pass</button>
+      <span id="status"></span>
+    </div>
+  </div>
+  <div id="side">
+    <div class="card" id="comment"><h2>Commentary</h2><div id="commentBody"></div></div>
+    <div class="card"><h2>Game</h2><div id="info" class="muted"></div>
+      <div id="moves"></div></div>
+  </div>
+</main>
+<script>
+"use strict";
+// ---------- rules: Tromp-Taylor, as in LeanGo/Bitboard.lean ----------
+// A board is an array of n*n cells: 0 empty, 1 black, 2 white. Point i = row*n + col,
+// row 0 at the top (SGF order). Suicide is legal; positional superko; two passes end.
+const EMPTY = 0, BLACK = 1, WHITE = 2;
+const opp = c => 3 - c;
+const COLS = "ABCDEFGHJKLMNOPQRSTUVWXYZ";
+
+function nhbrs(n, i) {
+  const r = Math.floor(i / n), c = i % n, out = [];
+  if (c > 0) out.push(i - 1); if (c < n - 1) out.push(i + 1);
+  if (r > 0) out.push(i - n); if (r < n - 1) out.push(i + n);
+  return out;
+}
+// the group containing i, and whether it has a liberty
+function group(n, b, i) {
+  const col = b[i], seen = new Set([i]), stack = [i];
+  let lib = false;
+  while (stack.length) {
+    const j = stack.pop();
+    for (const k of nhbrs(n, j)) {
+      if (b[k] === EMPTY) lib = true;
+      else if (b[k] === col && !seen.has(k)) { seen.add(k); stack.push(k); }
+    }
+  }
+  return { stones: seen, lib };
+}
+function clearColour(n, b, c) {  // remove every group of colour c without liberties
+  const done = new Set();
+  for (let i = 0; i < n * n; i++) {
+    if (b[i] !== c || done.has(i)) continue;
+    const g = group(n, b, i);
+    g.stones.forEach(k => done.add(k));
+    if (!g.lib) g.stones.forEach(k => { b[k] = EMPTY; });
+  }
+}
+function placeStone(n, b, c, i) {
+  const nb = b.slice();
+  nb[i] = c;
+  clearColour(n, nb, opp(c));
+  clearColour(n, nb, c);
+  return nb;
+}
+// area score of colour c: its stones + empty points that reach only c
+function score(n, b, c) {
+  let s = 0;
+  const seen = new Set();
+  for (let i = 0; i < n * n; i++) {
+    if (b[i] === c) s++;
+    if (b[i] !== EMPTY || seen.has(i)) continue;
+    const region = [i], stack = [i], touches = new Set();
+    seen.add(i);
+    while (stack.length) {
+      const j = stack.pop();
+      for (const k of nhbrs(n, j)) {
+        if (b[k] === EMPTY) { if (!seen.has(k)) { seen.add(k); region.push(k); stack.push(k); } }
+        else touches.add(b[k]);
+      }
+    }
+    if (touches.size === 1 && touches.has(c)) s += region.length;
+  }
+  return s;
+}
+const key = b => b.join("");
+const pointName = (n, i) => i < 0 ? "pass" : COLS[i % n] + (n - Math.floor(i / n));
+const colourName = c => c === BLACK ? "Black" : "White";
+
+// ---------- the game: setup + a line of turns ----------
+let game, states, cur = 0;
+const cache = new Map();      // SGF of the line up to move k -> gocert result
+const pending = new Map();    // SGF key -> start time (ms)
+let LIMIT = 60;
+
+function newGame(n, komi) {
+  const empty = new Array(n * n).fill(EMPTY);
+  return { n, komi, setup: empty, first: BLACK, moves: [], name: "" };
+}
+// states[k] = position after k turns
+function rebuild() {
+  const s0 = { board: game.setup, toMove: game.first, passes: 0, history: new Set([key(game.setup)]) };
+  states = [s0];
+  for (let k = 0; k < game.moves.length; k++) {
+    const s = states[k], m = game.moves[k];
+    const err = illegal(s, m.p);
+    if (m.c !== s.toMove || err) {
+      alert(`Turn ${k + 1} (${colourName(m.c)} ${pointName(game.n, m.p)}): ` +
+            (m.c !== s.toMove ? "wrong colour to move" : err) + ". The record is cut here.");
+      game.moves.length = k;
+      break;
+    }
+    states.push(play(s, m.p));
+  }
+  cur = Math.min(cur, game.moves.length);
+}
+function illegal(s, p) {
+  if (s.passes >= 2) return "the game is over (two passes)";
+  if (p < 0) return null;
+  if (s.board[p] !== EMPTY) return "the point is occupied";
+  if (s.history.has(key(placeStone(game.n, s.board, s.toMove, p))))
+    return "it repeats an earlier board (positional superko)";
+  return null;
+}
+function play(s, p) {
+  if (p < 0) return { board: s.board, toMove: opp(s.toMove), passes: s.passes + 1, history: s.history };
+  const b = placeStone(game.n, s.board, s.toMove, p);
+  const h = new Set(s.history); h.add(key(b));
+  return { board: b, toMove: opp(s.toMove), passes: 0, history: h };
+}
+
+// ---------- SGF ----------
+const sgfPt = (n, i) => i < 0 ? "" : String.fromCharCode(97 + i % n) + String.fromCharCode(97 + Math.floor(i / n));
+// SGF of the setup and the first k turns (the text sent to gocert, also the cache key)
+function lineSgf(k) {
+  const n = game.n;
+  let s = `(;GM[1]FF[4]SZ[${n}]KM[${game.komi}]RU[Tromp-Taylor]`;
+  const ab = [], aw = [];
+  game.setup.forEach((c, i) => { if (c === BLACK) ab.push(i); if (c === WHITE) aw.push(i); });
+  if (ab.length) s += "AB" + ab.map(i => `[${sgfPt(n, i)}]`).join("");
+  if (aw.length) s += "AW" + aw.map(i => `[${sgfPt(n, i)}]`).join("");
+  s += `PL[${game.first === BLACK ? "B" : "W"}]`;
+  for (const m of game.moves.slice(0, k)) s += `\n;${m.c === BLACK ? "B" : "W"}[${sgfPt(n, m.p)}]`;
+  return s + ")\n";
+}
+// main line of an SGF text (first variation everywhere), like LeanGo/Sgf.lean
+function parseSgf(text) {
+  let i = 0;
+  const ws = () => { while (i < text.length && /\s/.test(text[i])) i++; };
+  const fail = msg => { throw new Error(msg); };
+  function node() {  // after ';': properties until the next ';', '(' or ')'
+    const props = [];
+    for (;;) {
+      ws();
+      if (!/[A-Za-z]/.test(text[i] || "")) return props;
+      let id = "";
+      while (i < text.length && /[A-Za-z]/.test(text[i])) id += text[i++];
+      const vals = [];
+      for (;;) {
+        ws();
+        if (text[i] !== "[") break;
+        i++;
+        let v = "";
+        while (i < text.length && text[i] !== "]") { if (text[i] === "\\") i++; v += text[i++]; }
+        if (i >= text.length) fail("unterminated property value");
+        i++;
+        vals.push(v);
+      }
+      props.push([id.replace(/[a-z]/g, ""), vals]);
+    }
+  }
+  function tree() {  // '(' nodes subtrees ')' -> main line as a list of properties
+    ws();
+    if (text[i] !== "(") fail("expected '('");
+    i++;
+    let props = [], first = null;
+    for (;;) {
+      ws();
+      if (text[i] === ";") { i++; props = props.concat(node()); }
+      else break;
+    }
+    for (;;) {
+      ws();
+      if (text[i] !== "(") break;
+      const sub = tree();
+      if (first === null) first = sub;
+    }
+    ws();
+    if (text[i] !== ")") fail("expected ')'");
+    i++;
+    return props.concat(first || []);
+  }
+  const props = tree();
+  const get = id => (props.find(p => p[0] === id) || [null, null])[1];
+  const szv = get("SZ");
+  let n = szv ? szv[0].split(":").map(Number) : [19];
+  if (n.length === 2 && n[0] !== n[1]) throw new Error("non-square boards are not supported");
+  n = n[0];
+  if (!(n >= 1 && n <= 25)) throw new Error("bad board size");
+  const g = newGame(n, get("KM") ? get("KM")[0].trim() || "0" : "0");
+  const pt = v => {
+    if (v === "" || (v === "tt" && n <= 19)) return -1;
+    const c = v.charCodeAt(0) - 97, r = v.charCodeAt(1) - 97;
+    if (!(c >= 0 && c < n && r >= 0 && r < n)) throw new Error(`coordinate ${v} is off the board`);
+    return r * n + c;
+  };
+  let pl = null;
+  for (const [id, vals] of props) {
+    if (id === "AB" || id === "AW") {
+      if (g.moves.length) throw new Error("setup stones after the first move are not supported");
+      for (const v of vals) { const p = pt(v); if (p >= 0) g.setup[p] = id === "AB" ? BLACK : WHITE; }
+    } else if (id === "B" || id === "W") {
+      g.moves.push({ c: id === "B" ? BLACK : WHITE, p: pt(vals[0] || "") });
+    } else if (id === "PL") pl = vals[0] === "W" ? WHITE : BLACK;
+  }
+  g.first = pl || (g.moves.length ? g.moves[0].c : BLACK);
+  return g;
+}
+
+// ---------- gocert ----------
+const limitText = () => LIMIT === 60 ? "1 minute" : `${LIMIT} seconds`;
+
+async function analyze(k) {
+  const sgf = lineSgf(k);
+  if (pending.has(sgf)) return;
+  cache.delete(sgf);
+  pending.set(sgf, Date.now());
+  render();
+  let res;
+  try {
+    const r = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sgf, move: k }) });
+    res = await r.json();
+  } catch (e) {
+    res = { status: "error", output: "no answer from the viewer server: " + e };
+  }
+  pending.delete(sgf);
+  cache.set(sgf, res);
+  render();
+}
+async function checkProof(sgf) {
+  const res = cache.get(sgf);
+  if (!res || !res.proof) return;
+  res.check = { running: true };
+  render();
+  try {
+    const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ proof: res.proof }) });
+    res.check = await r.json();
+  } catch (e) {
+    res.check = { status: "error", output: String(e) };
+  }
+  render();
+}
+
+// verdict text for move k, from the point of view of the player who made it
+function verdictHtml(k, res, long) {
+  const m = game.moves[k - 1];
+  const who = colourName(m.c), mv = pointName(game.n, m.p);
+  if (!res) return long ? `<span class="muted">No commentary for move ${k} yet.</span>` : "";
+  switch (res.status) {
+    case "ok":
+      return res.winning
+        ? `<span class="win">${long ? `${who} ${mv} is <b>winning</b>` : "winning"}</span>`
+        : `<span class="lose">${long ? `${who} ${mv} is <b>not winning</b>` : "not winning"}</span>`;
+    case "timeout":
+      return `<span class="warn">${long ? `Could not prove result within ${limitText()}.` : "no result"}</span>`;
+    case "stopped":
+      return `<span class="muted">${long ? "Stopped before a result (a newer move was sent to gocert, or the process was killed)." : "stopped"}</span>`;
+    default:
+      return `<span class="warn">${long ? "gocert gave no verdict." : "error"}</span>`;
+  }
+}
+
+// ---------- rendering ----------
+const svg = document.getElementById("board");
+const CELL = 40, PAD = 46;
+// the point under the mouse, or -1
+function pointAt(e) {
+  const pt = svg.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  const q = pt.matrixTransform(svg.getScreenCTM().inverse());
+  const c = Math.round((q.x - PAD) / CELL), r = Math.round((q.y - PAD) / CELL);
+  return c >= 0 && c < game.n && r >= 0 && r < game.n ? r * game.n + c : -1;
+}
+let hover = -1, scrolledTo = -1;
+
+function drawBoard() {
+  const n = game.n, s = states[cur], size = PAD * 2 + CELL * (n - 1), cell = CELL, pad = PAD;
+  const X = c => pad + c * cell;
+  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  let h = `<rect width="${size}" height="${size}" fill="var(--board)"/>`;
+  for (let i = 0; i < n; i++) {
+    h += `<line x1="${X(0)}" y1="${X(i)}" x2="${X(n - 1)}" y2="${X(i)}" stroke="var(--grid)" stroke-width="1"/>`;
+    h += `<line x1="${X(i)}" y1="${X(0)}" x2="${X(i)}" y2="${X(n - 1)}" stroke="var(--grid)" stroke-width="1"/>`;
+    h += `<text x="${X(i)}" y="${pad / 2 - 2}" text-anchor="middle" font-size="12" fill="var(--grid)">${COLS[i]}</text>`;
+    h += `<text x="${pad / 2 - 6}" y="${X(i) + 4}" text-anchor="middle" font-size="12" fill="var(--grid)">${n - i}</text>`;
+  }
+  const last = cur > 0 ? game.moves[cur - 1].p : -1;
+  for (let i = 0; i < n * n; i++) {
+    const cx = X(i % n), cy = X(Math.floor(i / n)), c = s.board[i];
+    if (c !== EMPTY) {
+      h += `<circle cx="${cx}" cy="${cy}" r="${cell * 0.46}" fill="${c === BLACK ? "#111" : "#f8f8f8"}" stroke="#111" stroke-width="1"/>`;
+      if (i === last)
+        h += `<circle cx="${cx}" cy="${cy}" r="${cell * 0.16}" fill="none" stroke="${c === BLACK ? "#fff" : "#111"}" stroke-width="2"/>`;
+    } else if (i === hover && !illegal(s, i)) {
+      h += `<circle cx="${cx}" cy="${cy}" r="${cell * 0.46}" fill="${s.toMove === BLACK ? "#111" : "#f8f8f8"}" opacity=".45"/>`;
+    }
+  }
+  svg.innerHTML = h;
+}
+
+function render() {
+  drawBoard();
+  renderPanels();
+}
+function renderPanels() {
+  const s = states[cur], n = game.n;
+  const sb = score(n, s.board, BLACK), sw = score(n, s.board, WHITE);
+  const margin = sb - sw - Number(game.komi);
+  const lead = margin > 0 ? `Black +${margin}` : margin < 0 ? `White +${-margin}` : "draw";
+  document.getElementById("status").textContent = s.passes >= 2
+    ? `Game over. Area B ${sb}, W ${sw}, komi ${game.komi}: ${lead}`
+    : `${colourName(s.toMove)} to move · turn ${cur + 1} · area now B ${sb}, W ${sw}`;
+  document.getElementById("info").textContent =
+    `${game.name ? game.name + " · " : ""}${n}×${n}, komi ${game.komi}, Tromp-Taylor, ${game.moves.length} turns`;
+  for (const [id, dis] of [["first", cur === 0], ["prev", cur === 0],
+      ["next", cur === game.moves.length], ["last", cur === game.moves.length], ["pass", s.passes >= 2]])
+    document.getElementById(id).disabled = dis;
+
+  // move list
+  let t = "<table>";
+  t += `<tr class="${cur === 0 ? "cur" : ""}" data-k="0"><td class="n"></td><td colspan="2" class="muted">start</td></tr>`;
+  game.moves.forEach((m, j) => {
+    const k = j + 1, sgf = lineSgf(k);
+    const v = pending.has(sgf) ? `<span class="muted">thinking…</span>` : verdictHtml(k, cache.get(sgf), false);
+    t += `<tr class="${cur === k ? "cur" : ""}" data-k="${k}"><td class="n">${k}</td>` +
+         `<td>${colourName(m.c)} ${pointName(n, m.p)}</td><td>${v}</td></tr>`;
+  });
+  const mv = document.getElementById("moves");
+  mv.innerHTML = t + "</table>";
+  const row = mv.querySelector("tr.cur");
+  if (row && scrolledTo !== cur) { row.scrollIntoView({ block: "nearest" }); scrolledTo = cur; }
+
+  // commentary for the move that led to this position
+  const body = document.getElementById("commentBody");
+  if (cur === 0) {
+    body.innerHTML = `<span class="muted">Start position. Play a move on the board${
+      document.getElementById("commentary").checked ? "; gocert will say whether it is winning." : "."}</span>`;
+    return;
+  }
+  const sgf = lineSgf(cur), res = cache.get(sgf), m = game.moves[cur - 1];
+  let c = `<div class="muted">Move ${cur}: ${colourName(m.c)} ${pointName(n, m.p)}</div>`;
+  if (pending.has(sgf)) {
+    const secs = Math.floor((Date.now() - pending.get(sgf)) / 1000);
+    c += `<div class="verdict">gocert is working… ${secs} s</div>
+          <div class="muted">gives up after ${limitText()}</div>`;
+  } else {
+    c += `<div class="verdict">${verdictHtml(cur, res, true)}</div>`;
+    if (res && res.status === "ok") {
+      c += `<div class="muted">${res.winning
+        ? `${colourName(m.c)} can force a strict win from here, whatever ${colourName(opp(m.c))} does.`
+        : `${colourName(opp(m.c))} can prevent ${colourName(m.c)} from winning (a draw counts as not winning).`}</div>`;
+      c += `<pre>${res.stats} · ${res.seconds} s</pre>`;
+      if (res.proof) {
+        c += `<div class="row">Proof file:&nbsp;<code>${escapeHtml(res.proof)}</code></div>`;
+        const ch = res.check;
+        if (!ch) c += `<div class="row"><button id="checkBtn">Check the proof with Lean's kernel</button></div>`;
+        else if (ch.running) c += `<div class="row muted">Lean is checking the proof…</div>`;
+        else c += `<pre class="${ch.status === "ok" ? "win" : "lose"}">${escapeHtml(ch.output)}</pre>`;
+      }
+    } else if (res && res.output) {
+      c += `<pre>${escapeHtml(res.output.trim())}</pre>`;
+    }
+    c += `<div class="row"><button id="analyzeBtn">${res ? "Ask gocert again" : "Ask gocert about this move"}</button></div>`;
+  }
+  body.innerHTML = c;
+  const ab = document.getElementById("analyzeBtn");
+  if (ab) ab.onclick = () => analyze(cur);
+  const cb = document.getElementById("checkBtn");
+  if (cb) cb.onclick = () => checkProof(sgf);
+}
+const escapeHtml = s => String(s).replace(/[&<>]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch]));
+
+// ---------- input ----------
+function userMove(p) {
+  const s = states[cur], err = illegal(s, p);
+  if (err) { flash(`Illegal: ${err}.`); return; }
+  const next = game.moves[cur];
+  if (next && next.p === p) {
+    cur++;  // the same as the record's next turn: keep the rest of the record
+  } else {
+    game.moves.length = cur;  // a new line: the turns after this position are dropped
+    game.moves.push({ c: s.toMove, p });
+    states.length = cur + 1;
+    states.push(play(s, p));
+    cur++;
+  }
+  if (document.getElementById("commentary").checked && !cache.has(lineSgf(cur))) analyze(cur);
+  render();
+}
+function flash(msg) {
+  const el = document.getElementById("status");
+  el.textContent = msg;
+  el.className = "lose";
+  setTimeout(() => { el.className = ""; renderPanels(); }, 1800);
+}
+function go(k) { cur = Math.max(0, Math.min(game.moves.length, k)); render(); }
+
+svg.addEventListener("click", e => { const p = pointAt(e); if (p >= 0) userMove(p); });
+svg.addEventListener("mousemove", e => {
+  const p = pointAt(e);
+  if (p !== hover) { hover = p; drawBoard(); }
+});
+svg.addEventListener("mouseleave", () => { hover = -1; drawBoard(); });
+document.getElementById("moves").addEventListener("click", e => {
+  const tr = e.target.closest("tr"); if (tr) go(+tr.dataset.k);
+});
+document.getElementById("first").onclick = () => go(0);
+document.getElementById("prev").onclick = () => go(cur - 1);
+document.getElementById("next").onclick = () => go(cur + 1);
+document.getElementById("last").onclick = () => go(game.moves.length);
+document.getElementById("pass").onclick = () => userMove(-1);
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowLeft") go(cur - 1);
+  else if (e.key === "ArrowRight") go(cur + 1);
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(game.moves.length);
+});
+document.getElementById("newBtn").onclick = () => {
+  const komi = document.getElementById("komi").value.trim();
+  if (!/^-?\d+(\.\d+)?$/.test(komi)) { flash("Komi must be a number such as 0, 6.5 or -2."); return; }
+  load(newGame(+document.getElementById("size").value, komi));
+};
+document.getElementById("openBtn").onclick = () => document.getElementById("file").click();
+document.getElementById("file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const g = parseSgf(await f.text()); g.name = f.name; load(g); }
+  catch (err) { alert(`${f.name}: ${err.message}`); }
+  e.target.value = "";
+};
+document.getElementById("saveBtn").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lineSgf(game.moves.length)], { type: "application/x-go-sgf" }));
+  a.download = game.name || "game.sgf";
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+document.getElementById("commentary").onchange = render;
+
+function load(g) {
+  game = g; cur = 0; rebuild();
+  document.getElementById("size").value = String(g.n);
+  document.getElementById("komi").value = g.komi;
+  render();
+}
+setInterval(() => { if (pending.size) renderPanels(); }, 1000);  // the "working… N s" counter
+
+(async () => {
+  load(newGame(4, "0"));
+  try {
+    const cfg = await (await fetch("/api/config")).json();
+    LIMIT = cfg.limit;
+    if (!cfg.gocert) flash("gocert is not built: run `lake build` in the repository.");
+    if (cfg.sgf) { const g = parseSgf(cfg.sgf); g.name = cfg.name; load(g); }
+  } catch (err) { alert("Could not load the game: " + err.message); }
+})();
+</script>
+</body>
+</html>

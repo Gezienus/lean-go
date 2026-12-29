@@ -1,0 +1,19 @@
+name = "lean-go"
+license = "Apache-2.0"
+version = "0.1.0"
+defaultTargets = ["LeanGo", "gocert", "gotests", "gobench"]
+
+[[lean_lib]]
+name = "LeanGo"
+
+[[lean_exe]]
+name = "gocert"
+root = "Main"
+
+[[lean_exe]]
+name = "gotests"
+root = "Tests"
+
+[[lean_exe]]
+name = "gobench"
+root = "Bench"
