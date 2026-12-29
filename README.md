@@ -8,8 +8,7 @@ describes Go, and trusting the kernel. The program itself need not be trusted.
 
 ## Look at it
 
-Download the repository and open `docs/index.html` in a browser to step through the example
-games.
+Step through the example games in your browser: <https://gezienus.github.io/lean-go/>
 
 ## Run it
 
@@ -23,6 +22,13 @@ bash scripts/check-proofs.sh out/game4x4_m11.lean
 
 The second command decides move 11 of an example game and writes the proof; the third has
 Lean's kernel check it.
+
+To play moves yourself and see for each one whether it is winning, start the viewer and open
+<http://127.0.0.1:8765/> in a browser:
+
+```
+python3 viewer/goviewer.py
+```
 
 ## Limits
 
