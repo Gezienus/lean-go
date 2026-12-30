@@ -102,7 +102,8 @@ footer p { max-width: 90ch; }
   advance, so a new line of play has none; to get a verdict and a proof for any move, run the
   viewer on your own machine (see the <a id="readmeLink" href="#">details</a>). In the 4×4 game,
   moves 1–5 are out of reach: the search needs more memory than the 15 GB machine used here.</p>
-  <p>Source code, specification and all proofs: <a id="repoLink" href="#">lean-go on GitHub</a>.</p>
+  <p>Source code, specification and all proofs: <a id="repoLink" href="#">lean-go on GitHub</a>.
+  Why this project exists: <a id="whyLink" href="#">Why lean-go?</a></p>
 </footer>
 <script src="data.js"></script>
 <script>
@@ -111,6 +112,7 @@ const REPO = "https://github.com/Gezienus/lean-go";  // the public repository
 document.getElementById("specLink").href = REPO + "/blob/main/LeanGo/Spec.lean";
 document.getElementById("readmeLink").href = REPO + "/blob/main/DETAILS.md";
 document.getElementById("repoLink").href = REPO;
+document.getElementById("whyLink").href = REPO + "/blob/main/WHY.md";
 
 // ---------- rules: Tromp-Taylor, as in LeanGo/Spec.lean ----------
 // A board is an array of n*n cells: 0 empty, 1 black, 2 white. Point i = row*n + col,
