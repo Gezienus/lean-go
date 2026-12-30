@@ -19,7 +19,7 @@ run open2x2_komi1 1
 run game3x3 1-7
 run setup4x4 1-4
 for k in 13 12 11 10 9 8 7 6; do run game4x4 "$k"; done
-ls "$out"/*.lean | xargs -P 3 -n 1 bash scripts/check-proofs.sh | sort -k5 > "$out/check.log"
+ls "$out"/*.lean | xargs -P 3 -n 1 python3 scripts/check-proofs.py | sort -k5 > "$out/check.log"
 status=${PIPESTATUS[1]}
 python3 scripts/site-data.py
 grep -c '^OK' "$out/check.log" | sed 's/$/ proofs checked OK/'

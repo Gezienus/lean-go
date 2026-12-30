@@ -29,7 +29,7 @@ proofs it shows are in `docs/proofs/`, with the kernel's report in `docs/proofs/
 lake build                                   # library, gocert, tests, benchmarks
 lake exe gotests                             # cross-check the bitboards (1.4 M cases)
 lake exe gocert examples/game4x4.sgf --move 11
-bash scripts/check-proofs.sh out/game4x4_m11.lean # kernel-check the proof
+python3 scripts/check-proofs.py out/game4x4_m11.lean   # kernel-check the proof
 ```
 
 Output:
@@ -55,7 +55,7 @@ Options:
   `bash scripts/check-modules.sh OUTDIR MODULE` compiles in parallel (see below);
 * `--verbose`: print search progress.
 
-`bash scripts/check-proofs.sh FILES` checks proofs with Lean's kernel and reports time, peak
+`python3 scripts/check-proofs.py FILES` checks proofs with Lean's kernel and reports time, peak
 memory and axioms; a file passes only if there is no error and the axioms are exactly
 `[propext, Quot.sound]`.
 
@@ -75,7 +75,7 @@ the turns after it, unless it is the record's next move.
 With *gocert commentary* on (the default), every move you play is sent to `gocert`.
 The commentary panel then says whether the move is winning or not winning for the player
 who made it, gives the certificate size and the path of the proof file, and has a button
-that checks the proof with Lean's kernel (`scripts/check-proofs.sh`; no time limit).
+that checks the proof with Lean's kernel (`scripts/check-proofs.py`; no time limit).
 If `gocert` has no result after one minute (`--limit`), it is stopped and the panel says
 *Could not prove result within 1 minute.* The move list keeps the verdict of every move
 that was decided. Moves you only step to are not sent automatically; use *Ask gocert
@@ -242,13 +242,13 @@ game, moves 6–13 are decided and proved, moves 1–5 are out of reach on a 15 
 ## Results
 
 All numbers below are from one run of `scripts/verify-all.sh` (machine: 16 cores, 15 GB
-RAM); **every proof passed** `scripts/check-proofs.sh`, with axioms exactly
+RAM); **every proof passed** `scripts/check-proofs.py`, with axioms exactly
 `[propext, Quot.sound]`. That run predates the specification (proofs were then stated
 about the bitboard rules); the search and the kernel's computation are unchanged, and
 spot checks after the change give the same costs (3×3 opening B2: 3.0 s, 0.9 GB;
 `setup4x4` moves 1–4: at most 8.2 s, 1.6 GB). The proofs in `docs/proofs/`
 come from a later run with the specification (December 2026), on the same machine: all 25
-pass `scripts/check-proofs.sh` (`docs/proofs/check.log`).
+pass `scripts/check-proofs.py` (`docs/proofs/check.log`).
 
 ### Agreement with known values
 
@@ -301,7 +301,7 @@ certificate by about 2–10.
 | `Main.lean` | the `gocert` program |
 | `Tests.lean` | bitboard cross-checks against a naive implementation (`lake exe gotests`) |
 | `Bench.lean` | micro-benchmarks of compiled primitives (`lake exe gobench`) |
-| `scripts/check-proofs.sh` | kernel-check proof files (time, memory, axioms) |
+| `scripts/check-proofs.py` | kernel-check proof files (time, memory, axioms) |
 | `scripts/check-modules.sh` | kernel-check a proof written with `--modules`, in parallel |
 | `scripts/verify-all.sh` | decide every move of some records and check all proofs |
 | `viewer/` | SGF viewer and self-play board with gocert commentary (`goviewer.py`, `index.html`) |

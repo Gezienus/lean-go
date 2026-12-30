@@ -22,13 +22,15 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-GOCERT = os.path.join(REPO, ".lake", "build", "bin", "gocert")
+GOCERT = os.path.join(REPO, ".lake", "build", "bin",
+                      "gocert.exe" if os.name == "nt" else "gocert")
 WORKDIR = os.path.join(REPO, "out", "viewer")  # SGF lines and proofs written for the page
 
 # the analysis that is running (at most one), guarded by `lock`
@@ -91,7 +93,7 @@ def check_proof(proof):
     if not (path.startswith(os.path.realpath(WORKDIR) + os.sep) and path.endswith(".lean")
             and os.path.isfile(path)):
         return {"status": "error", "output": "not a proof file written by the viewer"}
-    res = subprocess.run(["bash", os.path.join(REPO, "scripts", "check-proofs.sh"), path],
+    res = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "check-proofs.py"), path],
                          cwd=REPO, capture_output=True, text=True)
     out = (res.stdout + res.stderr).strip()
     return {"status": "ok" if res.returncode == 0 else "failed", "output": out}

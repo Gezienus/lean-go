@@ -23,5 +23,5 @@ for sgf in "$@"; do
     fi
   done
 done
-bash scripts/check-proofs.sh "$out"/*.lean > "$out/check.log" 2>&1
+python3 scripts/check-proofs.py "$out"/*.lean > "$out/check.log" 2>&1
 echo "check-proofs exit status $?" >> "$out/check.log"

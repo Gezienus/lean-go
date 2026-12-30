@@ -152,5 +152,5 @@ def main (args : List String) : IO UInt32 := do
       if ok then done := done + 1
       allOk := allOk && ok
   if ks.length > 1 then
-    IO.println s!"{done} of {ks.length} moves decided; check the proofs with bash scripts/check-proofs.sh {o.outDir}/{baseName o.file}_m*.lean"
+    IO.println s!"{done} of {ks.length} moves decided; check the proofs with python3 scripts/check-proofs.py {o.outDir}/{baseName o.file}_m*.lean"
   return (if allOk then 0 else 1)

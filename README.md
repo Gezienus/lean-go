@@ -17,11 +17,12 @@ Install [Lean](https://lean-lang.org), then:
 ```
 lake build
 lake exe gocert examples/game4x4.sgf --move 11
-bash scripts/check-proofs.sh out/game4x4_m11.lean
+lake env lean out/game4x4_m11.lean
 ```
 
 The second command decides move 11 of an example game and writes the proof; the third has
-Lean's kernel check it.
+Lean's kernel check it. If the proof is correct, Lean reports no error and only prints the
+axioms it uses: `[propext, Quot.sound]`.
 
 To play moves yourself and see for each one whether it is winning, start the viewer and open
 <http://127.0.0.1:8765/> in a browser:
