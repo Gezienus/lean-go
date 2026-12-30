@@ -12,7 +12,8 @@ Step through the example games in your browser: <https://gezienus.github.io/lean
 
 ## Run it
 
-Install [Lean](https://lean-lang.org), then:
+Install [Lean](https://lean-lang.org), download this repository (green **Code** button →
+**Download ZIP**), and run these commands in its folder:
 
 ```
 lake build
@@ -25,7 +26,8 @@ Lean's kernel check it. If the proof is correct, Lean reports no error and only 
 axioms it uses: `[propext, Quot.sound]`.
 
 To play moves yourself and see for each one whether it is winning, start the viewer (it needs
-[Python 3](https://www.python.org)) and open <http://127.0.0.1:8765/> in a browser:
+[Python 3](https://www.python.org); on Windows, type `python` instead of `python3`) and open
+<http://127.0.0.1:8765/> in a browser:
 
 ```
 python3 viewer/goviewer.py

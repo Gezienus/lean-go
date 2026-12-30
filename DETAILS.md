@@ -86,7 +86,7 @@ one (its entry says *stopped*), because each search may use most of the free mem
 Files for the viewer go to `out/viewer/` in the repository (an SGF of each line of play and
 its proofs); the panel shows each proof's full path.
 
-The server needs only Python 3 and listens on 127.0.0.1 only; from another machine use
+The server needs Python 3 and the built project (`lake build`), and listens on 127.0.0.1 only; from another machine use
 an SSH tunnel (`ssh -L 8765:127.0.0.1:8765 HOST`). The page's moves are not trusted
 in any way: `gocert` re-reads the line as an SGF record, and the Lean proof is about the
 specification.
@@ -241,14 +241,14 @@ game, moves 6–13 are decided and proved, moves 1–5 are out of reach on a 15 
 
 ## Results
 
-All numbers below are from one run of `scripts/verify-all.py` (machine: 16 cores, 15 GB
-RAM); **every proof passed** `scripts/check-proofs.py`, with axioms exactly
-`[propext, Quot.sound]`. That run predates the specification (proofs were then stated
+All numbers below are from one run of the bash scripts that `scripts/verify-all.py` and
+`scripts/check-proofs.py` have replaced (machine: 16 cores, 15 GB RAM); **every proof
+passed**, with axioms exactly `[propext, Quot.sound]`. That run predates the specification (proofs were then stated
 about the bitboard rules); the search and the kernel's computation are unchanged, and
 spot checks after the change give the same costs (3×3 opening B2: 3.0 s, 0.9 GB;
 `setup4x4` moves 1–4: at most 8.2 s, 1.6 GB). The proofs in `docs/proofs/`
 come from a later run with the specification (December 2026), on the same machine: all 25
-pass `scripts/check-proofs.py` (`docs/proofs/check.log`).
+pass (`docs/proofs/check.log`).
 
 ### Agreement with known values
 
