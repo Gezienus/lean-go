@@ -6,6 +6,8 @@ terms of a short model of Go, [`LeanGo/Spec.lean`](LeanGo/Spec.lean), and the pr
 by Lean's kernel. Trusting a verdict therefore takes two things: agreeing that the model
 describes Go, and trusting the kernel. The program itself need not be trusted.
 
+Why this project exists: [WHY.md](WHY.md).
+
 ## Look at it
 
 Step through the example games in your browser: <https://gezienus.github.io/lean-go/>
@@ -42,8 +44,8 @@ More in [DETAILS.md](DETAILS.md): the rules, how it works, all options, and resu
 
 ## Credits
 
-Idea and direction by Herman Stel. The code, the proofs and the documentation were written by
-Claude, Anthropic's AI model. Responsibility lies with Herman Stel.
+Idea and direction by Herman Stel. Heavy use was made of Claude for writing code and
+documentation. Responsibility lies with Herman Stel.
 
 ## License
 
