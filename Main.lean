@@ -114,7 +114,7 @@ def doMove (o : Options) (g : Sgf.Game) (r : Rules) (k : Nat) : IO Bool := do
         let p : System.FilePath := o.outDir / rel
         if let some dir := p.parent then IO.FS.createDirAll dir
         IO.FS.writeFile p content
-      pure s!"{o.outDir}/{Emit.moduleName base}/ (check with bash scripts/check-modules.sh {o.outDir} {Emit.moduleName base})"
+      pure s!"{o.outDir}/{Emit.moduleName base}/ (check with python3 scripts/check-modules.py {o.outDir} {Emit.moduleName base})"
     else do
       let path := s!"{o.outDir}/{base}.lean"
       IO.FS.writeFile path (← Emit.renderFile claim o.chunk)

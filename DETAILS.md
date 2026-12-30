@@ -20,7 +20,7 @@ positions work well.
 
 **The page** `docs/index.html` lets you step through the example games in a browser, with the
 verdict on every decided move, its proof, and the result of Lean's kernel check. The page is
-static (built by `scripts/build-site.sh`): the verdicts were computed in advance, and all
+static (built by `scripts/build-site.py`): the verdicts were computed in advance, and all
 proofs it shows are in `docs/proofs/`, with the kernel's report in `docs/proofs/check.log`.
 
 ## Quick start
@@ -41,7 +41,7 @@ OK         10.8s   1530 MB  out/game4x4_m11.lean  axioms: [propext, Quot.sound]
 ```
 
 To decide every move of some records and check all proofs in one go:
-`bash scripts/verify-all.sh OUTDIR examples/*.sgf` (writes `OUTDIR/decide.log` and
+`python3 scripts/verify-all.py OUTDIR examples/*.sgf` (writes `OUTDIR/decide.log` and
 `OUTDIR/check.log`).
 
 Options:
@@ -52,7 +52,7 @@ Options:
 * `--chunk N`: at most about `N` certificate nodes per theorem (default 8000; see below);
 * `--reuse auto|always|never`: reuse certificates across transpositions (default `auto`);
 * `--modules`: write the proof as a directory of Lean modules, one per chunk, which
-  `bash scripts/check-modules.sh OUTDIR MODULE` compiles in parallel (see below);
+  `python3 scripts/check-modules.py OUTDIR MODULE` compiles in parallel (see below);
 * `--verbose`: print search progress.
 
 `python3 scripts/check-proofs.py FILES` checks proofs with Lean's kernel and reports time, peak
@@ -226,7 +226,7 @@ opposing strategies cannot both succeed).
   supplied. A 79 000-node certificate that ran out of memory (11 GB) as one theorem checks
   in 3 GB as 16 theorems. With `--modules`, every chunk is its own module (importing the
   chunks it uses), so independent chunks are checked in parallel by
-  `scripts/check-modules.sh`, which runs as many jobs as cores and memory allow (about
+  `scripts/check-modules.py`, which runs as many jobs as cores and memory allow (about
   1.5 GB per job). Note that a module imported from a compiled `.olean` file is not
   re-checked by Lean; the script compiles every module itself, from scratch, in one run.
 
@@ -241,7 +241,7 @@ game, moves 6–13 are decided and proved, moves 1–5 are out of reach on a 15 
 
 ## Results
 
-All numbers below are from one run of `scripts/verify-all.sh` (machine: 16 cores, 15 GB
+All numbers below are from one run of `scripts/verify-all.py` (machine: 16 cores, 15 GB
 RAM); **every proof passed** `scripts/check-proofs.py`, with axioms exactly
 `[propext, Quot.sound]`. That run predates the specification (proofs were then stated
 about the bitboard rules); the search and the kernel's computation are unchanged, and
@@ -302,9 +302,9 @@ certificate by about 2–10.
 | `Tests.lean` | bitboard cross-checks against a naive implementation (`lake exe gotests`) |
 | `Bench.lean` | micro-benchmarks of compiled primitives (`lake exe gobench`) |
 | `scripts/check-proofs.py` | kernel-check proof files (time, memory, axioms) |
-| `scripts/check-modules.sh` | kernel-check a proof written with `--modules`, in parallel |
-| `scripts/verify-all.sh` | decide every move of some records and check all proofs |
+| `scripts/check-modules.py` | kernel-check a proof written with `--modules`, in parallel |
+| `scripts/verify-all.py` | decide every move of some records and check all proofs |
 | `viewer/` | SGF viewer and self-play board with gocert commentary (`goviewer.py`, `index.html`) |
 | `examples/` | small SGF records |
 | `docs/` | the static page (`index.html`, `data.js`) and its proofs (`proofs/`), for GitHub Pages |
-| `scripts/build-site.sh` | decide the example moves, check the proofs, write `docs/data.js` (with `scripts/site-data.py`) |
+| `scripts/build-site.py` | decide the example moves, check the proofs, write `docs/data.js` (with `scripts/site-data.py`) |
