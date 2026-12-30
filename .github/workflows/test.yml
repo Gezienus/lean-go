@@ -26,6 +26,12 @@ jobs:
           auto-config: "false"
           build: "true"
           use-github-cache: "false"
+      # lean-action adds Lean's folder to the search path in bash's notation (/c/Users/...),
+      # which the other programs on Windows do not understand
+      - name: Let Windows find Lean
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Join-Path $env:USERPROFILE ".elan\bin" >> $env:GITHUB_PATH
       - name: Compare the bitboards with a simple version
         run: lake exe gotests
       - name: Test gocert, check-proofs.py and the viewer
