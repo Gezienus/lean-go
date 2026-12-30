@@ -44,8 +44,9 @@ More in [DETAILS.md](DETAILS.md): the rules, how it works, all options, and resu
 
 ## Credits
 
-Idea and direction by Herman Stel. Heavy use was made of Claude for writing code and
-documentation. Responsibility lies with Herman Stel.
+Herman Stel and Claude worked on this together: the idea, direction and decisions are
+Herman's; most of the code and documentation was produced by Claude. Responsibility lies with
+Herman Stel.
 
 ## License
 
