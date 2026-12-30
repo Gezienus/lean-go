@@ -49,7 +49,7 @@ def main():
         if len(parts) >= 6 and parts[0] in ("OK", "FAILED"):
             checks[os.path.basename(parts[4])] = {
                 "ok": parts[0] == "OK", "seconds": float(parts[1].rstrip("s")),
-                "mb": int(parts[2]), "axioms": line.split("axioms: ", 1)[-1].strip()}
+                "mb": None if parts[2] == "-" else int(parts[2]), "axioms": line.split("axioms: ", 1)[-1].strip()}
     games = []
     for name, title, show in GAMES:
         moves = {}

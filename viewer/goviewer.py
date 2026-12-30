@@ -45,15 +45,17 @@ def run_gocert(sgf, move, limit):
     # never overwrite each other
     base = "v" + hashlib.sha1(sgf.encode()).hexdigest()[:12]
     path = os.path.join(WORKDIR, base + ".sgf")
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(sgf)
     cmd = [GOCERT, path, "--move", str(move), "--out", WORKDIR]
     with lock:
         old = current["proc"]
         if old is not None and old.poll() is None:
-            old.kill()  # its request reports "stopped"
+            old.superseded = True  # its request reports "stopped"
+            old.kill()
         proc = subprocess.Popen(cmd, cwd=REPO, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, text=True)
+                                stderr=subprocess.STDOUT)
+        proc.superseded = False
         current["proc"] = proc
         current["id"] += 1
         my_id = current["id"]
@@ -69,9 +71,11 @@ def run_gocert(sgf, move, limit):
             if current["id"] == my_id:
                 current["proc"] = None
     secs = round(time.monotonic() - t0, 1)
+    out = out.decode("utf-8", "replace")
     lines = [l for l in out.splitlines() if l.startswith("move ")]
-    if proc.returncode < 0:
-        # killed by us (a newer request) or by the system (e.g. out of memory)
+    if proc.superseded or proc.returncode < 0:
+        # killed by us (a newer request) or by the system (e.g. out of memory);
+        # on Windows a killed process has no negative status
         return {"status": "stopped", "seconds": secs, "output": out}
     if not lines:
         return {"status": "error", "seconds": secs, "output": out}
@@ -94,8 +98,8 @@ def check_proof(proof):
             and os.path.isfile(path)):
         return {"status": "error", "output": "not a proof file written by the viewer"}
     res = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "check-proofs.py"), path],
-                         cwd=REPO, capture_output=True, text=True)
-    out = (res.stdout + res.stderr).strip()
+                         cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    out = res.stdout.decode("utf-8", "replace").strip()
     return {"status": "ok" if res.returncode == 0 else "failed", "output": out}
 
 
@@ -156,7 +160,7 @@ def main():
     server.initial_sgf = ""
     server.initial_name = ""
     if args.sgf:
-        with open(args.sgf) as f:
+        with open(args.sgf, encoding="utf-8", errors="replace") as f:
             server.initial_sgf = f.read()
         server.initial_name = os.path.basename(args.sgf)
     print(f"goviewer: open http://127.0.0.1:{args.port}/  (Ctrl-C to stop)")

@@ -49,6 +49,8 @@ def compile_module(root, build, module):
 
 
 def main():
+    # Lean's messages may contain symbols that the output's encoding lacks (on Windows)
+    sys.stdout.reconfigure(errors="backslashreplace")
     if len(sys.argv) not in (3, 4):
         sys.exit("usage: python3 scripts/check-modules.py OUTDIR MODULE [JOBS]")
     root, mod = sys.argv[1:3]

@@ -353,7 +353,7 @@ function renderPanels() {
          <div>${other} can stop ${who} from winning (a draw counts as not winning).</div>`;
     const ch = r.check;
     if (ch) c += `<div class="row ${ch.ok ? "win" : "lose"}">${ch.ok ? "✔ Proof checked by Lean's kernel" : "✘ Proof did not check"}
-                  <span class="muted">(${ch.seconds} s, ${ch.mb >= 1000 ? (ch.mb / 1000).toFixed(1) + " GB" : ch.mb + " MB"}; axioms ${escapeHtml(ch.axioms)})</span></div>`;
+                  <span class="muted">(${ch.seconds} s${ch.mb === null ? "" : ch.mb >= 1000 ? ", " + (ch.mb / 1000).toFixed(1) + " GB" : ", " + ch.mb + " MB"}; axioms ${escapeHtml(ch.axioms)})</span></div>`;
     const num = x => x.toLocaleString("en-US");
     c += `<div class="muted">The proof contains ${r.winning ? who : other}'s strategy as a tree of ${num(r.certNodes)} positions
           (up to ${r.depth} turns deep), found by searching ${num(r.searchNodes)} positions in

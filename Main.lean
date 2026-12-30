@@ -75,8 +75,9 @@ def parseArgs : List String → Options → Except String Options
     if f.startsWith "--" then .error s!"unknown option {f}\n{usage}"
     else parseArgs rest { o with file := f }
 
+/-- The file name in `path` without `.sgf` (on Windows, `\` separates directories too). -/
 def baseName (path : String) : String :=
-  let f := (path.splitOn "/").getLast!
+  let f := (System.FilePath.mk path).fileName.getD path
   if f.endsWith ".sgf" then (f.dropEnd 4).toString else f
 
 /-- Decide one move and write its proof. Returns false on failure. -/

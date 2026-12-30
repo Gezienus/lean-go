@@ -55,6 +55,8 @@ def check(path):
 
 
 def main():
+    # Lean's messages may contain symbols that the output's encoding lacks (on Windows)
+    sys.stdout.reconfigure(errors="backslashreplace")
     if len(sys.argv) < 2:
         sys.exit("usage: python3 scripts/check-proofs.py FILE.lean...")
     # the Windows command line does not expand patterns such as out/*.lean
