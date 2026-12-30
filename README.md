@@ -31,8 +31,6 @@ To play moves yourself and see for each one whether it is winning, start the vie
 python3 viewer/goviewer.py
 ```
 
-So far, all this has been tested on Linux only.
-
 ## Limits
 
 2×2 and 3×3 boards, and the later part of a 4×4 game. The proofs grow quickly towards the
