@@ -307,4 +307,5 @@ certificate by about 2–10.
 | `viewer/` | SGF viewer and self-play board with gocert commentary (`goviewer.py`, `index.html`) |
 | `examples/` | small SGF records |
 | `docs/` | the static page (`index.html`, `data.js`) and its proofs (`proofs/`), for GitHub Pages |
+| `scripts/test.py` | test `gocert`, `check-proofs.py` and the viewer; GitHub runs it on Linux, macOS and Windows after every push (`.github/workflows/test.yml`) |
 | `scripts/build-site.py` | decide the example moves, check the proofs, write `docs/data.js` (with `scripts/site-data.py`) |

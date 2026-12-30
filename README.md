@@ -24,12 +24,14 @@ The second command decides move 11 of an example game and writes the proof; the 
 Lean's kernel check it. If the proof is correct, Lean reports no error and only prints the
 axioms it uses: `[propext, Quot.sound]`.
 
-To play moves yourself and see for each one whether it is winning, start the viewer and open
-<http://127.0.0.1:8765/> in a browser:
+To play moves yourself and see for each one whether it is winning, start the viewer (it needs
+[Python 3](https://www.python.org)) and open <http://127.0.0.1:8765/> in a browser:
 
 ```
 python3 viewer/goviewer.py
 ```
+
+So far, all this has been tested on Linux only.
 
 ## Limits
 

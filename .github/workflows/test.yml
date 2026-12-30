@@ -1,0 +1,32 @@
+# Build and test the project on a fresh Linux, Mac and Windows machine after every push
+# and for every pull request. The results are under "Actions" on GitHub.
+name: test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - name: Install Lean and run lake build
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: "false"
+          build: "true"
+          use-github-cache: "false"
+      - name: Compare the bitboards with a simple version
+        run: lake exe gotests
+      - name: Test gocert, check-proofs.py and the viewer
+        run: python scripts/test.py
